@@ -1,0 +1,12 @@
+name = "backend"
+# แก้จาก build/worker/index.js เป็น build/index.js
+main = "build/index.js" 
+compatibility_date = "2026-01-22"
+
+[build]
+command = "worker-build --release"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "theerawud"
+database_id = "36577ac2-aff2-41f4-b6eb-0206004326bd"
