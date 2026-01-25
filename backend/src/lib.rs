@@ -1,9 +1,10 @@
 use worker::*;
 use serde::{Serialize, Deserialize};
 
-#[derive(Serialize, Deserialize)]
-struct TestRecord {
-    test: i32
+// 1. นิยามโครงสร้างข้อมูลให้ตรงกับ Column ที่ Select มา
+#[derive(Serialize, Deserialize, Debug)]
+struct Comment {
+    author: String,
 }
 
 #[event(fetch)]
@@ -12,13 +13,26 @@ async fn main(req: Request, env: Env, _ctx: Context) -> Result<Response> {
 
     router
         .get_async("/data", |_, ctx| async move {
-            let d1 = ctx.env.d1("DB")?; // ตอนนี้จะใช้งานได้แล้วหลังแก้ Cargo.toml
-            let statement = d1.prepare("SELECT 1 as test");
+            // 2. ดึงการเชื่อมต่อ D1 จาก Environment
+            let d1 = match ctx.env.d1("DB") {
+                Ok(db) => db,
+                Err(_) => return Response::error("Database binding 'DB' not found", 500),
+            };
+
+            // 3. เตรียมคำสั่ง SQL
+            let statement = d1.prepare("SELECT author FROM comments");
             
-            // ระบุ Type ให้ผลลัพธ์ (สมมติว่าเป็น Vec ของโครงสร้างที่เรานิยาม)
-            let result: Vec<TestRecord> = statement.all().await?.results()?;
-            
-            Response::from_json(&result)
+            // 4. Execute และจัดการผลลัพธ์
+            match statement.all().await {
+                Ok(result) => {
+                    // ดึงข้อมูลออกมาในรูปแบบ Vec<Comment>
+                    match result.results::<Comment>() {
+                        Ok(comments) => Response::from_json(&comments),
+                        Err(e) => Response::error(format!("Serialization Error: {}", e), 500),
+                    }
+                },
+                Err(e) => Response::error(format!("D1 Query Error: {}", e), 500),
+            }
         })
         .run(req, env)
         .await
